@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141615">
+<title>SUBLAYER — 重低音プレーヤー</title>
+<style>
+:root{color-scheme:dark;--bg:#141615;--panel:#1b1e1b;--line:#383d35;--ink:#f3f4ee;--muted:#a6ad9e;--lime:#d8fb61;--cyan:#73dfc4;font:15px system-ui,sans-serif}[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}button,input,select{font:inherit;border:1px solid var(--line);border-radius:0;color:inherit;background:#161916}button{cursor:pointer;padding:10px 15px}button:disabled{opacity:.45;cursor:default}button:hover:not(:disabled){border-color:var(--lime)}:focus-visible{outline:2px solid var(--lime);outline-offset:3px}main{max-width:1150px;margin:auto;padding:28px max(20px,env(safe-area-inset-right)) 48px max(20px,env(safe-area-inset-left))}.mono,.header small,.meter small,output,time{font:12px ui-monospace,monospace;letter-spacing:.07em}.header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:16px}.brand{font-weight:850;letter-spacing:.18em}.brand span{color:var(--lime);margin-right:10px}.header small{color:var(--muted)}.hero{display:flex;align-items:end;justify-content:space-between;gap:20px;margin:31px 0 24px}h1{font-size:clamp(50px,8vw,96px);line-height:.9;letter-spacing:-.085em;margin:0;font-weight:880}h1 span{color:var(--lime)}.hero p{margin:14px 0 0;color:var(--muted)}.primary{background:var(--lime);color:#151913;border-color:var(--lime);font-weight:800;white-space:nowrap}.panel{background:var(--panel);border:1px solid var(--line);margin-bottom:16px}.transport{padding:16px 19px}.transport-top,.section-head,.meter-head,.timeline{display:flex;align-items:center;justify-content:space-between;gap:12px}.fileinfo{min-width:0}#filename{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}#metadata{color:var(--muted);display:block;margin-top:5px}.timeline{margin:16px 0 14px}input[type=range]{accent-color:var(--lime);width:100%;min-width:0;margin:0}time{white-space:nowrap;color:var(--muted)}.transport-bottom{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.modes{display:flex;flex-wrap:wrap}.modes button+button{margin-left:-1px}.modes [aria-pressed=true]{background:#343e25;color:var(--lime);border-color:#778b47;z-index:1}.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px}.meter{padding:15px 18px}.meter-head{margin-bottom:9px}.meter h2,.section-head h2{font-size:15px;margin:0}.meter small{color:var(--muted)}.dot{display:inline-block;width:7px;height:7px;background:var(--lime);margin-right:9px}.generated .dot{background:var(--cyan)}canvas{width:100%;height:145px;display:block;background:#151815}.section-head{padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}.engine-actions{display:flex;gap:8px;flex-wrap:wrap}select{padding:8px 10px}.voices{padding:0 18px}.voice{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr)) 36px;gap:12px;align-items:end;padding:12px 0}.voice+.voice{border-top:1px solid var(--line)}.voice label{display:grid;gap:5px;font-size:12px;color:var(--muted)}.voice input{width:100%;min-width:0;padding:8px;color:var(--ink);font-size:16px}.voice-index{align-self:center;color:var(--lime)}.remove{padding:7px 0}a{color:var(--lime)}.foot,.hint{font-size:12px;color:var(--muted)}.hint{margin:0;padding:0 18px 13px}#status{min-height:1.5em;margin:10px 0;color:var(--lime)}.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}@media(max-width:650px){main{padding-top:18px}.hero{align-items:start;flex-direction:column;margin-top:24px}.meters{grid-template-columns:1fr;gap:0}.voice{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.voice-index{grid-column:1/-1}.remove{align-self:end;justify-self:start;padding-inline:16px}.transport,.meter,.section-head{padding-inline:12px}.modes button{padding-inline:10px}canvas{height:115px}}
+</style>
+</head>
+<body>
+<main>
+<header class="header"><div class="brand"><span aria-hidden="true">▰</span>SUBLAYER</div><small>ADDITIVE AUDIO</small></header>
+<section class="hero"><div><h1>SUB<span>LAYER</span></h1><p>原音に重ねる、20–200 Hz の重低音。</p></div><button id="open" class="primary">＋ 音源を開く</button><input id="file" type="file" accept="audio/*,.wav,.flac,.m4a,.mp3,.ogg" hidden></section>
+<section class="panel transport" aria-label="再生コントロール">
+<div class="transport-top"><div class="fileinfo"><strong id="filename">音源を選択してください</strong><small id="metadata" class="mono">WAV / MP3 / AAC</small></div><button id="play" disabled>▶ 再生</button></div>
+<div class="timeline"><time id="elapsed">00:00</time><input id="seek" type="range" min="0" max="0" value="0" step="0.001" aria-label="再生位置" disabled><time id="duration">00:00</time></div>
+<div class="transport-bottom"><div class="modes" role="group" aria-label="試聴モード"><button data-listen="mix" aria-pressed="true">合成音</button><button data-listen="dry" aria-pressed="false">原音</button><button data-listen="wet" aria-pressed="false">追加音のみ</button></div><button id="export" disabled>↓ 合成 WAV を保存</button></div>
+</section>
+<div class="meters">
+<section class="panel meter"><div class="meter-head"><h2><span class="dot"></span>原音スペクトル</h2><small>20 Hz – 20 kHz</small></div><canvas id="dry-spectrum" role="img" aria-label="原音の周波数スペクトル"></canvas></section>
+<section class="panel meter generated"><div class="meter-head"><h2><span class="dot"></span>追加音スペクトル</h2><small>20 – 200 Hz</small></div><canvas id="wet-spectrum" role="img" aria-label="追加する低音の周波数スペクトル"></canvas></section>
+</div>
+<section class="panel" aria-labelledby="engine-title"><div class="section-head"><h2 id="engine-title">低音ジェネレーター</h2><div class="engine-actions"><select id="mode" aria-label="低音の生成モード"><option value="fixed">周波数指定</option><option value="sub">サブハーモニック</option></select><button id="add">＋ 周波数を追加</button></div></div><div id="voices" class="voices"></div><p id="hint" class="hint"></p></section>
+<p id="status" role="status"></p>
+<p><a id="wav-link" href="#" hidden>作成した WAV を保存</a></p>
+<footer class="foot"><span>音声はこの端末内で処理されます。</span><span>出力形式 · 32-bit float WAV</span></footer>
+</main>
+<script>
+'use strict';
+
+// This DSP runs on the analysis branch. Its sole output is the generated signal.
+class BassEngine {
+  constructor(rate) {
+    this.rate = rate;
+    this.bassStep = 1 - Math.exp(-2 * Math.PI * 240 / rate);
+    this.dcPole = Math.exp(-2 * Math.PI * 5 / rate);
+    this.rise = 1 - Math.exp(-1 / (.008 * rate));
+    this.fall = 1 - Math.exp(-1 / (.055 * rate));
+    this.safetyRise = 1 - Math.exp(-1 / (.012 * rate));
+    this.decimation = Math.max(1, Math.round(rate / 1400));
+    this.pitchRate = rate / this.decimation;
+    this.pitchWindow = Math.ceil(this.pitchRate * .065);
+    this.history = new Float32Array(this.pitchWindow + Math.ceil(this.pitchRate / 40) + 2);
+    this.sideHistory = new Float32Array(this.history.length);
+    this.scores = new Float32Array(Math.ceil(this.pitchRate / 40) + 2);
+    this.voices = new Map();
+    this.mode = 'fixed';
+    this.reset();
+  }
+  reset() {
+    this.low = this.lowSecond = this.level = this.bassLevel = this.pitch = 0;
+    this.sideLow = this.sideSecond = this.sideLevel = 0;
+    this.previous = this.dc = this.sampleCount = this.position = this.filled = 0;
+    this.safety = 0;
+    this.silenceSamples = 0;
+    this.silenceGain = 0;
+    for (const voice of this.voices.values()) {
+      voice.phase = voice.level = 0;
+      voice.offset = voice.targetOffset;
+      voice.currentHz = voice.hz;
+    }
+  }
+  configure(settings) {
+    if (this.mode !== settings.mode) {
+      this.pitch = this.position = this.filled = 0;
+    }
+    this.mode = settings.mode;
+    for (const voice of this.voices.values()) voice.removing = true;
+    for (const target of settings.voices) {
+      const offset = target.phase / 360;
+      const voice = this.voices.get(target.id) || {
+        phase: 0, level: 0, offset, currentHz: target.hz
+      };
+      Object.assign(voice, target, {
+        targetOffset: offset,
+        attackStep: 1 - Math.exp(-1 / (this.rate * target.attack / 1000)),
+        releaseStep: 1 - Math.exp(-1 / (this.rate * target.release / 1000)),
+        removing: false
+      });
+      this.voices.set(target.id, voice);
+    }
+  }
+  trackPitch() {
+    if (this.filled < this.history.length || Math.max(this.bassLevel, this.sideLevel) < .00015) {
+      this.pitch = 0;
+      return;
+    }
+    const history = this.sideLevel > this.bassLevel ? this.sideHistory : this.history;
+    const minLag = Math.floor(this.pitchRate / 400);
+    const maxLag = Math.ceil(this.pitchRate / 40);
+    let best = 0;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let aa = 0, bb = 0, ab = 0;
+      let recent = (this.position - 1 + history.length) % history.length;
+      let delayed = (recent - lag + history.length) % history.length;
+      for (let i = 0; i < this.pitchWindow; i++) {
+        const a = history[recent], b = history[delayed];
+        if (--recent < 0) recent = history.length - 1;
+        if (--delayed < 0) delayed = history.length - 1;
+        aa += a * a;
+        bb += b * b;
+        ab += a * b;
+      }
+      this.scores[lag] = ab / Math.sqrt(aa * bb + 1e-18);
+      best = Math.max(best, this.scores[lag]);
+    }
+    this.pitch = 0;
+    for (let lag = minLag + 1; lag < maxLag; lag++) {
+      const a = this.scores[lag - 1], b = this.scores[lag], c = this.scores[lag + 1];
+      if (b < Math.max(.75, best * .92) || b < a || b < c) continue;
+      const fraction = a + c === 2 * b ? 0 : .5 * (a - c) / (a + c - 2 * b);
+      this.pitch = this.pitchRate / (lag + fraction);
+      break;
+    }
+    // Include pitches at either end of the supported search interval.
+    if (!this.pitch && best >= .75) {
+      const endLag = this.scores[minLag] > this.scores[maxLag] ? minLag : maxLag;
+      if (this.scores[endLag] >= best * .98)
+        this.pitch = Math.max(40, Math.min(400, this.pitchRate / endLag));
+    }
+  }
+  next(left, right) {
+    const mid = (left + right) * .5;
+    const peak = Math.max(Math.abs(left), Math.abs(right));
+    this.silenceSamples = peak < .0001 ? this.silenceSamples + 1 : 0;
+    this.low += (mid - this.low) * this.bassStep;
+    this.lowSecond += (this.low - this.lowSecond) * this.bassStep;
+    this.level += (peak - this.level) * (peak > this.level ? this.rise : this.fall);
+    const bass = Math.abs(this.lowSecond);
+    this.bassLevel += (bass - this.bassLevel) * (bass > this.bassLevel ? this.rise : this.fall);
+
+    // Side-channel analysis also detects bass that cancels in a stereo sum.
+    const side = (left - right) * .5;
+    this.sideLow += (side - this.sideLow) * this.bassStep;
+    this.sideSecond += (this.sideLow - this.sideSecond) * this.bassStep;
+    const sideBass = Math.abs(this.sideSecond);
+    this.sideLevel += (sideBass - this.sideLevel) * (sideBass > this.sideLevel ? this.rise : this.fall);
+
+    this.sampleCount++;
+    if (this.mode === 'sub' && this.sampleCount % this.decimation === 0) {
+      this.history[this.position] = this.lowSecond;
+      this.sideHistory[this.position] = this.sideSecond;
+      this.position = (this.position + 1) % this.history.length;
+      this.filled = Math.min(this.filled + 1, this.history.length);
+      if (this.sampleCount % (this.decimation * 46) === 0) this.trackPitch();
+    }
+
+    const energy = this.mode === 'fixed' ? this.level : Math.max(this.bassLevel, this.sideLevel);
+    const activity = Math.max(0, Math.min(1, (this.level - .0001) / .001));
+    let sum = 0;
+    for (const [id, voice] of this.voices) {
+      const hz = this.mode === 'fixed' ? voice.hz : this.pitch / voice.divisor;
+      const valid = hz >= 20 && hz <= 200;
+      const target = valid && !voice.removing ? voice.gain * Math.min(1, energy * 3) * activity : 0;
+      voice.level += (target - voice.level) * (target > voice.level ? voice.attackStep : voice.releaseStep);
+      if (!target && voice.level < .000003) {
+        voice.level = 0;
+        if (voice.removing) this.voices.delete(id);
+      }
+      if (valid) voice.currentHz += (hz - voice.currentHz) * this.safetyRise;
+      voice.phase = voice.level ? (voice.phase + voice.currentHz / this.rate) % 1 : 0;
+      const offsetDelta = voice.targetOffset - voice.offset;
+      voice.offset += (offsetDelta - Math.round(offsetDelta)) * this.safetyRise;
+      sum += Math.sin(2 * Math.PI * (voice.phase + voice.offset)) * voice.level;
+    }
+    // DC removal is confined to the synthesizer output.
+    this.dc = sum - this.previous + this.dcPole * this.dc;
+    this.previous = sum;
+    if (Math.abs(this.dc) < 1e-9 && !sum) this.dc = 0;
+
+    // A shared mono addition obeys both channels' instantaneous headroom.
+    // If the decoded source itself exceeds full scale, preserve it and add nothing.
+    const silenceFade = Math.max(0, Math.min(1, (0.09 - this.silenceSamples / this.rate) / .05));
+    this.silenceGain = Math.min(silenceFade, this.silenceGain + 1 / (.012 * this.rate));
+    const generated = this.dc * this.silenceGain;
+    const capacity = peak > 1 ? 0 : generated >= 0
+      ? 1 - Math.max(left, right) : 1 + Math.min(left, right);
+    const allowed = Math.min(1, capacity / (Math.abs(generated) + 1e-12));
+    this.safety = Math.min(allowed, this.safety + (1 - this.safety) * this.safetyRise);
+    return generated * this.safety;
+  }
+}
+
+const workletCode = BassEngine.toString() + `
+class SubLayerProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.engine = new BassEngine(sampleRate);
+    this.endFrame = Infinity;
+    this.port.onmessage = ({data}) => {
+      if ('endFrame' in data) this.endFrame = data.endFrame || Infinity;
+      else this.engine.configure(data);
+    };
+  }
+  process(inputs, outputs) {
+    const input = inputs[0];
+    const left = input[0], right = input[1] || left;
+    const output = outputs[0][0];
+    for (let i = 0; i < output.length; i++) {
+      const fade = Math.max(0, Math.min(1, (this.endFrame - 1 - currentFrame - i) / (.012 * sampleRate)));
+      output[i] = this.engine.next(left ? left[i] : 0, right ? right[i] : 0) * fade;
+    }
+    return true;
+  }
+}
+registerProcessor('sublayer', SubLayerProcessor);
+`;
+
+const $ = id => document.getElementById(id);
+const voices = $('voices');
+const mode = $('mode');
+let context, graphReady, generator, dryBus, wetBus, drySplitter, dryAnalyser, rightAnalyser, wetAnalyser;
+let audio, source, position = 0, startTime = 0, serial = 0, voiceId = 0;
+let wavURL;
+let loading = false, exporting = false, listen = 'mix';
+
+function settings() {
+  return {
+    mode: mode.value,
+    voices: [...voices.children].map(row => {
+      const value = name => {
+        const input = row.querySelector('[name="' + name + '"]');
+        return Number.isFinite(input.valueAsNumber)
+          ? Math.max(+input.min, Math.min(+input.max, input.valueAsNumber))
+          : +input.defaultValue;
+      };
+      return {
+        id: +row.dataset.id, hz: Math.round(value('hz') * 10) / 10,
+        divisor: Math.round(value('divisor')), gain: value('gain') / 100,
+        phase: value('phase'), attack: value('attack'), release: value('release')
+      };
+    })
+  };
+}
+function refreshVoices() {
+  const sub = mode.value === 'sub';
+  [...voices.children].forEach((row, index) => {
+    row.querySelector('.voice-index').textContent = String(index + 1).padStart(2, '0');
+    row.querySelector('[name=hz]').parentElement.hidden = sub;
+    row.querySelector('[name=divisor]').parentElement.hidden = !sub;
+    row.querySelector('.remove').setAttribute('aria-label', '低音 ' + (index + 1) + ' を削除');
+  });
+  $('add').disabled = voices.children.length >= 12;
+  $('hint').textContent = sub
+    ? '原曲の低域から推定した基音を分周し、20–200 Hz に入る成分を追加します。'
+    : '指定した周波数の正弦波を、原曲の振幅に合わせて追加します。';
+  generator?.port.postMessage(settings());
+}
+function addVoice(hz = 55, gain = 22, divisor = 2) {
+  const row = document.createElement('div');
+  row.className = 'voice';
+  row.dataset.id = ++voiceId;
+  row.innerHTML = `<span class="voice-index mono"></span>
+    <label>周波数 (Hz)<input name="hz" type="number" inputmode="decimal" min="20" max="200" step=".1" value="${hz.toFixed(1)}"></label>
+    <label>分周比<input name="divisor" type="number" inputmode="numeric" min="2" max="20" step="1" value="${divisor}"></label>
+    <label>振幅 (%)<input name="gain" type="number" inputmode="decimal" min="0" max="100" step=".1" value="${gain}"></label>
+    <label>位相 (°)<input name="phase" type="number" inputmode="decimal" min="0" max="360" step=".1" value="0"></label>
+    <label>アタック (ms)<input name="attack" type="number" inputmode="numeric" min="2" max="1000" step="1" value="18"></label>
+    <label>リリース (ms)<input name="release" type="number" inputmode="numeric" min="2" max="3000" step="1" value="110"></label>
+    <button class="remove">×</button>`;
+  row.querySelector('.remove').onclick = () => { row.remove(); refreshVoices(); };
+  voices.append(row);
+  refreshVoices();
+}
+voices.addEventListener('input', refreshVoices);
+mode.onchange = refreshVoices;
+$('add').onclick = () => addVoice(70, 15, Math.min(20, voices.children.length + 2));
+addVoice();
+addVoice(40, 12, 3);
+
+function buildGraph() {
+  if (graphReady) return graphReady;
+  graphReady = (async () => {
+    if (!context.audioWorklet)
+      throw new Error('AudioWorklet を利用できません。Safari または対応ブラウザーで HTTPS から開いてください。');
+    const url = URL.createObjectURL(new Blob([workletCode], {type: 'text/javascript'}));
+    try { await context.audioWorklet.addModule(url); }
+    finally { URL.revokeObjectURL(url); }
+
+    generator = new AudioWorkletNode(context, 'sublayer', {
+      numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+      channelCount: 2, channelCountMode: 'max'
+    });
+    drySplitter = context.createChannelSplitter(2);
+    dryAnalyser = context.createAnalyser();
+    rightAnalyser = context.createAnalyser();
+    drySplitter.connect(dryAnalyser, 0);
+    drySplitter.connect(rightAnalyser, 1);
+    wetAnalyser = context.createAnalyser();
+    dryAnalyser.fftSize = rightAnalyser.fftSize = 4096;
+    wetAnalyser.fftSize = 8192;
+    dryBus = context.createGain();
+    wetBus = context.createGain();
+    dryBus.connect(context.destination);
+    wetBus.connect(context.destination);
+    generator.connect(wetBus);
+    generator.connect(wetAnalyser);
+    generator.port.postMessage(settings());
+    updateRouting(true);
+  })().catch(error => { graphReady = null; throw error; });
+  return graphReady;
+}
+
+function updateRouting(immediate = false) {
+  if (!dryBus) return;
+  const now = context.currentTime;
+  for (const [bus, enabled] of [[dryBus, listen !== 'wet'], [wetBus, listen !== 'dry']]) {
+    const gain = bus.gain;
+    if (immediate) { gain.value = Number(enabled); continue; }
+    // Short audition ramps avoid switch transients.
+    if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+    else {
+      const current = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(current, now);
+    }
+    gain.linearRampToValueAtTime(Number(enabled), now + .008);
+  }
+}
+
+for (const button of document.querySelectorAll('[data-listen]')) {
+  button.onclick = () => {
+    listen = button.dataset.listen;
+    for (const item of document.querySelectorAll('[data-listen]'))
+      item.setAttribute('aria-pressed', String(item === button));
+    updateRouting();
+  };
+}
+
+function clock(seconds) {
+  const whole = Math.floor(seconds);
+  return String(Math.floor(whole / 60)).padStart(2, '0') + ':' + String(whole % 60).padStart(2, '0');
+}
+function currentPosition() {
+  return source ? Math.min(audio.duration, position + Math.max(0, context.currentTime - startTime)) : position;
+}
+function stop() {
+  if (!source) return;
+  position = currentPosition();
+  const node = source;
+  source = null;
+  node.onended = null;
+  node.stop();
+  node.disconnect();
+  generator.port.postMessage({endFrame: 0});
+}
+function start() {
+  if (position >= audio.duration) position = 0;
+  const node = context.createBufferSource();
+  node.buffer = audio;
+  // The dry route goes straight to its audition switch at unity. Analysis and
+  // visualization are fan-out taps, with neither in series with this route.
+  node.connect(dryBus);
+  node.connect(drySplitter);
+  node.connect(generator);
+  startTime = context.currentTime + .025;
+  generator.port.postMessage({
+    endFrame: Math.round((startTime + audio.duration - position) * context.sampleRate)
+  });
+  node.start(startTime, position);
+  source = node;
+  node.onended = () => {
+    node.disconnect();
+    if (source !== node) return;
+    source = null;
+    position = audio.duration;
+    refreshTransport();
+  };
+}
+function refreshTransport() {
+  $('play').disabled = loading || !audio;
+  $('seek').disabled = loading || !audio;
+  $('export').disabled = loading || exporting || !audio;
+  $('play').textContent = source ? 'Ⅱ 一時停止' : '▶ 再生';
+}
+function prepareContext() {
+  if (!context) {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) throw new Error('このブラウザーは Web Audio に対応していません。');
+    context = new Audio();
+  }
+}
+$('open').onclick = () => {
+  try {
+    prepareContext();
+    context.resume().catch(() => {}); // Unlock during the tap that opens the file picker.
+    $('file').click();
+  } catch (error) { $('status').textContent = error.message; }
+};
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  const request = ++serial;
+  loading = true;
+  refreshTransport();
+  $('status').textContent = '音源を読み込み中…';
+  try {
+    prepareContext();
+    const decode = file.arrayBuffer().then(data => context.decodeAudioData(data));
+    const [, decoded] = await Promise.all([buildGraph(), decode]);
+    if (request !== serial) return;
+    if (decoded.numberOfChannels > 2) throw new Error('モノラルまたはステレオの音源を選択してください。');
+    stop();
+    audio = decoded;
+    position = 0;
+    $('filename').textContent = file.name;
+    $('metadata').textContent = `${audio.sampleRate.toLocaleString()} Hz · ${audio.numberOfChannels === 1 ? 'MONO' : 'STEREO'}`;
+    $('seek').max = audio.duration;
+    $('seek').value = 0;
+    $('duration').textContent = clock(audio.duration);
+    $('status').textContent = '';
+  } catch (error) {
+    if (request === serial) $('status').textContent = error.message || '音源を読み込めませんでした。';
+  } finally {
+    if (request === serial) { loading = false; refreshTransport(); }
+  }
+};
+$('play').onclick = async () => {
+  if (source) { stop(); refreshTransport(); return; }
+  try {
+    await context.resume(); // User gesture also unlocks playback on iOS Safari.
+    if (audio && !source && !loading) start();
+    refreshTransport();
+  } catch (error) { $('status').textContent = error.message; }
+};
+$('seek').oninput = () => {
+  const playing = Boolean(source);
+  stop();
+  position = Number($('seek').value);
+  if (playing && position < audio.duration) start();
+  refreshTransport();
+};
+
+function drawSpectrum(canvas, analyser, data, color, upper, ticks, otherAnalyser) {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  const ratio = Math.min(2, devicePixelRatio || 1);
+  if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+  }
+  const paint = canvas.getContext('2d');
+  paint.setTransform(ratio, 0, 0, ratio, 0, 0);
+  paint.clearRect(0, 0, width, height);
+  const top = 9, bottom = height - 23, left = 11, right = width - 15;
+  const xAt = hz => left + Math.log(hz / 20) / Math.log(upper / 20) * (right - left);
+  paint.strokeStyle = '#30372d';
+  paint.beginPath();
+  for (let line = 0; line <= 4; line++) {
+    const y = top + (bottom - top) * line / 4;
+    paint.moveTo(left, y);
+    paint.lineTo(right, y);
+  }
+  paint.font = '10px monospace';
+  paint.fillStyle = '#a6ad9e';
+  for (const [index, hz] of ticks.entries()) {
+    const x = xAt(hz);
+    paint.moveTo(x, top);
+    paint.lineTo(x, bottom);
+    paint.textAlign = index === 0 ? 'left' : index === ticks.length - 1 ? 'right' : 'center';
+    paint.fillText(hz >= 1000 ? hz / 1000 + 'k' : String(hz), x, height - 7);
+  }
+  paint.stroke();
+  if (!analyser || !source) return;
+  analyser.getFloatFrequencyData(data);
+  if (otherAnalyser) otherAnalyser.getFloatFrequencyData(rightData);
+  const binWidth = context.sampleRate / analyser.fftSize;
+  const logRange = Math.log(upper / 20);
+  paint.fillStyle = color;
+  for (let x = left; x < right; x += 3) {
+    const first = Math.round(20 * Math.exp((x - left) / (right - left) * logRange) / binWidth);
+    const last = Math.min(data.length - 1,
+      Math.round(20 * Math.exp((x + 3 - left) / (right - left) * logRange) / binWidth));
+    let peak = -95;
+    for (let bin = first; bin <= last; bin++) {
+      peak = Math.max(peak, data[bin]);
+      if (otherAnalyser) peak = Math.max(peak, rightData[bin]);
+    }
+    const bar = Math.min(1, (peak + 95) / 80) * (bottom - top);
+    if (bar > 0) paint.fillRect(x, bottom - bar, 2, bar);
+  }
+}
+const dryData = new Float32Array(2048);
+const rightData = new Float32Array(2048);
+const wetData = new Float32Array(4096);
+let lastPaint = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - lastPaint < 40) return;
+  lastPaint = now;
+  const time = currentPosition();
+  if (document.activeElement !== $('seek') || source) $('seek').value = time;
+  $('elapsed').textContent = clock(time);
+  drawSpectrum($('dry-spectrum'), dryAnalyser, dryData, '#d8fb61', 20000, [20, 100, 500, 2000, 10000, 20000], rightAnalyser);
+  drawSpectrum($('wet-spectrum'), wetAnalyser, wetData, '#73dfc4', 200, [20, 30, 50, 80, 120, 200]);
+}
+requestAnimationFrame(frame);
+
+function wavHeader(length, channels, rate) {
+  const bytes = length * channels * 4;
+  if (bytes > 0xffffffff - 48) throw new Error('音源が WAV の最大サイズを超えています。');
+  const header = new DataView(new ArrayBuffer(56));
+  function tag(offset, name) {
+    for (let i = 0; i < 4; i++) header.setUint8(offset + i, name.charCodeAt(i));
+  }
+  tag(0, 'RIFF');
+  header.setUint32(4, bytes + 48, true);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  header.setUint32(16, 16, true);
+  header.setUint16(20, 3, true);
+  header.setUint16(22, channels, true);
+  header.setUint32(24, rate, true);
+  header.setUint32(28, rate * channels * 4, true);
+  header.setUint16(32, channels * 4, true);
+  header.setUint16(34, 32, true);
+  tag(36, 'fact');
+  header.setUint32(40, 4, true);
+  header.setUint32(44, length, true);
+  tag(48, 'data');
+  header.setUint32(52, bytes, true);
+  return header;
+}
+async function renderWav(buffer, config, progress) {
+  const {numberOfChannels: channels, sampleRate: rate, length} = buffer;
+  const blocks = [wavHeader(length, channels, rate)];
+  const left = buffer.getChannelData(0);
+  const right = channels === 2 ? buffer.getChannelData(1) : left;
+  const engine = new BassEngine(rate);
+  engine.configure(config);
+  const blockSize = 32768;
+  for (let offset = 0; offset < length; offset += blockSize) {
+    const count = Math.min(blockSize, length - offset);
+    const block = new DataView(new ArrayBuffer(count * channels * 4));
+    for (let i = 0; i < count; i++) {
+      const index = offset + i;
+      const fade = Math.min(1, (length - 1 - index) / (.012 * rate));
+      const added = engine.next(left[index], right[index]) * fade;
+      block.setFloat32(i * channels * 4, left[index] + added, true);
+      if (channels === 2) block.setFloat32(i * 8 + 4, right[index] + added, true);
+    }
+    blocks.push(block);
+    if (offset % (blockSize * 4) === 0) {
+      progress(Math.floor(100 * offset / length));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  }
+  return new Blob(blocks, {type: 'audio/wav'});
+}
+$('export').onclick = async () => {
+  if (!audio || exporting) return;
+  exporting = true;
+  refreshTransport();
+  const buffer = audio, config = settings();
+  const name = $('filename').textContent.replace(/\.[^.]+$/, '') + '-sublayer.wav';
+  try {
+    const blob = await renderWav(buffer, config, percent => {
+      $('status').textContent = 'WAV を作成中… ' + percent + '%';
+    });
+    if (wavURL) URL.revokeObjectURL(wavURL);
+    wavURL = URL.createObjectURL(blob);
+    // Keep a user-gesture download link available on Safari after async rendering.
+    const anchor = $('wav-link');
+    anchor.href = wavURL;
+    anchor.download = name;
+    anchor.hidden = false;
+    anchor.click();
+    $('status').textContent = '合成 WAV を作成しました。';
+  } catch (error) { $('status').textContent = error.message || 'WAV を作成できませんでした。'; }
+  finally { exporting = false; refreshTransport(); }
+};
+</script>
+</body>
+</html>
